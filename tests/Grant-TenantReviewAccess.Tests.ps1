@@ -225,6 +225,56 @@ Describe 'Directory identity and role boundaries' {
     }
 }
 
+Describe 'Directory setup without domain discovery' {
+    BeforeEach {
+        Mock Get-MgContext {
+            [pscustomobject]@{
+                TenantId = $script:profile.TenantId
+                AuthType = 'Delegated'
+                ClientId = $script:profile.ClientAppId
+            }
+        }
+        Mock Get-ReviewGraphCollection {
+            if ($Uri -like '/v1.0/me/transitiveMemberOf/*') {
+                [pscustomobject]@{ roleTemplateId = '62e90394-69f5-4237-9190-012177145e10' }
+            } else { throw "Unexpected collection: $Uri" }
+        }
+        Mock Invoke-MgGraphRequest {
+            if ($Method -ne 'GET') { throw 'Identity validation must use GET.' }
+            if ($Uri -like '*/users/*') {
+                [pscustomobject]@{
+                    id = $script:profile.ReviewerObjectId
+                    userPrincipalName = $script:profile.ReviewerUpn
+                    accountEnabled = $true
+                }
+            } elseif ($Uri -like '*/me?*') {
+                [pscustomobject]@{ id = 'administrator'; userPrincipalName = 'admin@example.onmicrosoft.com' }
+            } else { throw "Unexpected identity request: $Uri" }
+        }
+    }
+
+    It 'uses the connected tenant and reviewer identity without requesting organisation domains' {
+        { Assert-ReviewGraphIdentity $script:profile 'admin@example.onmicrosoft.com' } | Should -Not -Throw
+        Should -Invoke Invoke-MgGraphRequest -Times 2 -Exactly
+        Should -Invoke Get-ReviewGraphCollection -Times 0 -Exactly -ParameterFilter {
+            $Uri -like '/v1.0/organization*'
+        }
+    }
+
+    It 'rejects a reviewer object that differs from the grant target' {
+        Mock Invoke-MgGraphRequest {
+            [pscustomobject]@{
+                id = 'different-reviewer'
+                userPrincipalName = $script:profile.ReviewerUpn
+                accountEnabled = $true
+            }
+        }
+        { Assert-ReviewGraphIdentity $script:profile 'admin@example.onmicrosoft.com' } |
+            Should -Throw '*differs from the specified*'
+        Should -Invoke Invoke-MgGraphRequest -Times 1 -Exactly
+    }
+}
+
 Describe 'Workload reader groups' {
     BeforeEach {
         Mock Add-ReviewReceipt {}

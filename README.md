@@ -69,6 +69,12 @@ Azure configuration collection requires a separately managed Azure Reader assign
 
 ## Lifecycle
 
+### Setup update (version 1.0.1)
+
+Version 1.0.1 removes the organisation and initial-domain lookup. Setup uses the supplied tenant ID and reviewer object ID to target the grants. The initial domain is used to connect to Exchange and Purview.
+
+Replace the script with the current version and rerun the same setup command. The new run writes a fresh results directory.
+
 The Entra assignments and workload memberships remain active until removed. Use the JSON receipts to review and remove assessment-specific assignments and consent when the engagement ends. Preserve grants and memberships used by other work.
 
 If a stage fails, inspect its JSON receipt, correct the reported prerequisite and rerun the setup command. Earlier completed stages are retained and checked on the next run.

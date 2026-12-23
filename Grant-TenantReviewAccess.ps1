@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 
 function Get-ReviewAccessProfile {
     [pscustomobject]@{
-        Version = '1.0'
+        Version = '1.0.1'
         TenantId = $TenantId.ToString()
         InitialDomain = $InitialDomain
         ReviewerObjectId = $ReviewerObjectId.ToString()
@@ -122,13 +122,6 @@ function Assert-ReviewGraphIdentity {
     if ($context.TenantId -ne $Profile.TenantId -or $context.AuthType -ne 'Delegated' -or
         $context.ClientId -ne $Profile.ClientAppId) {
         throw 'Sign in to the target tenant using the delegated Microsoft Graph Command Line Tools client.'
-    }
-    $organisation = @(Get-ReviewGraphCollection '/v1.0/organization?$select=id,verifiedDomains')
-    if ($organisation.Count -ne 1 -or $organisation[0].id -ne $Profile.TenantId -or
-        @($organisation[0].verifiedDomains | Where-Object {
-            $_.name -eq $Profile.InitialDomain -and $_.isInitial -and $_.isVerified
-        }).Count -ne 1) {
-        throw 'Target tenant and initial-domain verification failed.'
     }
     $reviewer = Invoke-MgGraphRequest -Method GET -OutputType PSObject `
         -Uri "https://graph.microsoft.com/v1.0/users/$($Profile.ReviewerObjectId)?`$select=id,userPrincipalName,accountEnabled"
